@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Product Listing — Vanilla JS</title>
+  <style>
+    :root {
+      --bg: #0b1020;
+      --card: #121933;
+      --muted: #9aa3b2;
+      --text: #e9ecf1;
+      --brand: #6c8cff;
+      --brand-2: #5fe1c1;
+      --danger: #ff6b6b;
+      --shadow: 0 10px 30px rgba(0,0,0,.35);
+      --radius: 18px;
+    }
+    * { box-sizing: border-box }
+    html, body { height: 100% }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, Ubuntu, "Helvetica Neue", Arial, "Noto Sans", "Apple Color Emoji", "Segoe UI Emoji";
+      color: var(--text);
+      background: radial-gradient(1200px 800px at 10% -10%, #1a2250 0%, transparent 60%),
+                  radial-gradient(900px 600px at 110% 10%, #103148 0%, transparent 60%),
+                  var(--bg);
+    }
+
+    header {
+      position: sticky; top: 0; z-index: 10;
+      backdrop-filter: blur(8px);
+      background: linear-gradient(180deg, rgba(11,16,32,.8), rgba(11,16,32,.5));
+      border-bottom: 1px solid rgba(255,255,255,.06);
+    }
+
+    .wrap { max-width: 1150px; margin: 0 auto; padding: 18px 18px 10px }
+    .title {
+      display:flex; align-items:center; gap:12px; margin-bottom: 10px;
+    }
+    .logo { width: 36px; height: 36px; border-radius: 12px; background: linear-gradient(135deg, var(--brand), var(--brand-2)); box-shadow: var(--shadow) }
+    h1 { font-size: clamp(18px, 2.2vw, 24px); margin:0; letter-spacing:.3px }
+    p.sub { margin:0; color: var(--muted); font-size: 13px }
+
+    .controls { display: grid; grid-template-columns: 1fr 170px 220px 1fr 160px 110px; gap: 10px; align-items: center; }
+    @media (max-width: 980px){ .controls { grid-template-columns: 1fr 1fr 1fr 1fr } }
+    @media (max-width: 680px){ .controls { grid-template-columns: 1fr 1fr; row-gap: 8px } }
+
+    input[type="search"], select, button, .chip, .range {
+      border: 1px solid rgba(255,255,255,.08);
+      background: rgba(255,255,255,.04);
+      color: var(--text);
+      border-radius: 12px;
+      padding: 10px 12px;
+      outline: none;
+      transition: .25s ease;
+    }
+    input[type="search"]:focus, select:focus { border-color: rgba(255,255,255,.18); box-shadow: 0 0 0 3px rgba(108,140,255,.15) }
+
+    .chip { display:inline-flex; gap:8px; align-items:center; padding: 8px 10px; cursor: pointer; user-select: none; font-size: 13px }
+    .chip[aria-pressed="true"] { background: linear-gradient(135deg, rgba(108,140,255,.25), rgba(95,225,193,.2)); border-color: rgba(255,255,255,.2) }
+
+    .range { display:flex; gap: 8px; align-items:center }
+    .range input[type=range]{ width: 100% }
+    .range .val { font-variant-numeric: tabular-nums; font-size: 12px; color: var(--muted) }
+
+    .btn { cursor:pointer; border:1px solid rgba(255,255,255,.12); background: linear-gradient(180deg, rgba(255,255,255,.06), rgba(255,255,255,.04)); box-shadow: var(--shadow) }
+    .btn:hover { transform: translateY(-1px) }
+    .btn.reset { border-color: rgba(255,255,255,.08); background: transparent }
+
+    main { max-width: 1150px; margin: 16px auto 100px; padding: 0 18px }
+
+    /* Featured viewer */
+    .featured { position: relative; display:grid; grid-template-columns: 1fr 1.4fr; gap: 22px; margin-bottom: 24px }
+    @media (max-width: 860px){ .featured { grid-template-columns: 1fr } }
+    .viewer { position: relative; background: var(--card); border:1px solid rgba(255,255,255,.08); border-radius: var(--radius); overflow:hidden; box-shadow: var(--shadow); min-height: 260px }
+    .viewer img { width:100%; height:100%; object-fit: cover; display:block; filter: saturate(1.05) }
+    .viewer .badge { position:absolute; top:12px; left:12px; font-size:12px; padding:6px 10px; border-radius:999px; background: rgba(108,140,255,.2); border:1px solid rgba(255,255,255,.12) }
+    .viewer .nav { position:absolute; inset: 0; display:flex; align-items:center; justify-content: space-between; padding: 0 8px }
+    .viewer .nav button { width:42px; height:42px; border-radius: 12px; backdrop-filter: blur(4px) }
+
+    .details { background: linear-gradient(180deg, rgba(255,255,255,.04), rgba(255,255,255,.03)); border:1px solid rgba(255,255,255,.08); border-radius: var(--radius); padding: 18px; display:flex; flex-direction:column; gap:10px }
+    .titleRow { display:flex; align-items:center; justify-content:space-between; gap: 10px }
+    .titleRow h2 { margin:0; font-size: clamp(18px, 2.5vw, 22px) }
+    .meta { color: var(--muted); font-size: 13px }
+    .price { font-weight: 700; font-size: 20px }
+
+    .grid { display:grid; grid-template-columns: repeat(4, 1fr); gap: 14px }
+    @media (max-width: 1100px){ .grid { grid-template-columns: repeat(3, 1fr) } }
+    @media (max-width: 780px){ .grid { grid-template-columns: repeat(2, 1fr) } }
+    @media (max-width: 520px){ .grid { grid-template-columns: 1fr } }
+
+    .card { position: relative; background: var(--card); border-radius: var(--radius); border:1px solid rgba(255,255,255,.08); overflow:hidden; box-shadow: var(--shadow); transition: transform .2s ease, box-shadow .2s ease; animation: fadeUp .45s ease both }
+    .card:hover { transform: translateY(-3px) }
+    .card img { width:100%; height:160px; display:block; object-fit: cover }
+    .card .body { padding: 12px 12px 14px }
+    .card .name { font-size: 15px; margin: 0 0 6px; line-height: 1.2 }
+    .card .owner { color: var(--muted); font-size: 12px; margin: 0 0 6px }
+    .card .price { font-size: 16px; font-weight: 700 }
+
+    .empty { text-align:center; color: var(--muted); padding: 24px; border:1px dashed rgba(255,255,255,.15); border-radius: 14px }
+
+    @keyframes fadeUp { from { opacity: 0; transform: translateY(10px) } to { opacity: 1; transform: none } }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap">
+      <div class="title">
+        <div class="logo" aria-hidden="true"></div>
+        <div>
+          <h1>Product Listing</h1>
+          <p class="sub">Search • Filter • Sort • Animate — plus next/prev navigation</p>
+        </div>
+      </div>
+
+      <div class="controls" role="region" aria-label="Product filters and tools">
+        <input id="q" type="search" placeholder="Search products… (name, category, owner)" aria-label="Search products" />
+        <select id="owner" aria-label="Filter by owner"></select>
+        <div id="cats" class="chips" aria-label="Filter by categories" style="display:flex; gap:8px; flex-wrap: wrap"></div>
+        <div class="range" aria-label="Filter by price range">
+          <input id="minPrice" type="range" min="0" max="2000" value="0" step="10" />
+          <input id="maxPrice" type="range" min="0" max="2000" value="2000" step="10" />
+          <span class="val" id="priceVal">$0 – $2,000</span>
+        </div>
+        <select id="sort" aria-label="Sort">
+          <option value="relevance">Sort: Relevance</option>
+          <option value="priceAsc">Price: Low → High</option>
+          <option value="priceDesc">Price: High → Low</option>
+          <option value="nameAsc">Name: A → Z</option>
+        </select>
+        <button class="btn reset" id="resetBtn" aria-label="Reset filters">Reset</button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section class="featured" aria-label="Featured viewer">
+      <div class="viewer" id="viewer">
+        <span class="badge" id="badge">1 / 1</span>
+        <img id="viewerImg" alt="Featured product image" src="" />
+        <div class="nav" aria-hidden="false">
+          <button class="btn" id="prevBtn" aria-label="Previous product">⟵</button>
+          <button class="btn" id="nextBtn" aria-label="Next product">⟶</button>
+        </div>
+      </div>
+      <div class="details" id="details">
+        <div class="titleRow">
+          <h2 id="dName">—</h2>
+          <span class="price" id="dPrice">—</span>
+        </div>
+        <div class="meta" id="dMeta">—</div>
+        <p id="dDesc">Use the search, filters and next/prev controls or arrow keys (←/→) to navigate.</p>
+      </div>
+    </section>
+
+    <section>
+      <div class="grid" id="grid" aria-live="polite"></div>
+      <div id="empty" class="empty" hidden>No products match your filters. Try clearing some filters.</div>
+    </section>
+  </main>
+
+  <template id="card-template">
+    <article class="card" tabindex="0">
+      <img alt="" />
+      <div class="body">
+        <h3 class="name"></h3>
+        <p class="owner"></p>
+        <div class="price"></div>
+      </div>
+    </article>
+  </template>
+
+  <script>
+    // --- Sample product data ---
+    const products = [
+      { id: 1, name: "Aurora Headphones", owner: "Nova Audio", price: 129, category: "Audio", img: "https://images.unsplash.com/photo-1518449007433-6f7f7c6b3a58?q=80&w=1200&auto=format&fit=crop" , desc: "Wireless over-ear headphones with active noise cancellation and 30h battery."},
+      { id: 2, name: "Nimbus Keyboard", owner: "KeyWorks", price: 89, category: "Peripherals", img: "https://images.unsplash.com/photo-1517336714731-489689fd1ca8?q=80&w=1200&auto=format&fit=crop", desc: "Hot-swappable mechanical keyboard with RGB and low-latency wireless."},
+      { id: 3, name: "Solace Chair", owner: "ErgoForm", price: 259, category: "Furniture", img: "https://images.unsplash.com/photo-1582582429416-4292c2a2dfb3?q=80&w=1200&auto=format&fit=crop", desc: "Ergonomic office chair with lumbar support and breathable mesh."},
+      { id: 4, name: "Quanta Laptop Stand", owner: "LiftUp", price: 39, category: "Accessories", img: "https://images.unsplash.com/photo-1517336714731-489689fd1ca8?q=80&w=1200&auto=format&fit=crop", desc: "Aluminum stand with adjustable height and cable routing."},
+      { id: 5, name: "Pulse Smartwatch", owner: "Orbital", price: 199, category: "Wearables", img: "https://images.unsplash.com/photo-1511739001486-6bfe10ce785f?q=80&w=1200&auto=format&fit=crop", desc: "AMOLED display, GPS, health tracking and 7-day battery."},
+      { id: 6, name: "Lumen Desk Lamp", owner: "GlowCo", price: 59, category: "Lighting", img: "https://images.unsplash.com/photo-1493666438817-866a91353ca9?q=80&w=1200&auto=format&fit=crop", desc: "Dimmable LED lamp with ambient mode and USB-C charging."},
+      { id: 7, name: "Echo Bluetooth Speaker", owner: "Nova Audio", price: 99, category: "Audio", img: "https://images.unsplash.com/photo-1519677100203-a0e668c92439?q=80&w=1200&auto=format&fit=crop", desc: "360° sound, deep bass, IPX7 water resistance."},
+      { id: 8, name: "Atlas Monitor 27\"", owner: "Visionix", price: 279, category: "Displays", img: "https://images.unsplash.com/photo-1516856162171-9a75a5ab73f3?q=80&w=1200&auto=format&fit=crop", desc: "QHD IPS panel, 165Hz refresh rate, 1ms response time."},
+      { id: 9, name: "Bolt USB-C Hub", owner: "LiftUp", price: 49, category: "Accessories", img: "https://images.unsplash.com/photo-1517336714731-489689fd1ca8?q=80&w=1200&auto=format&fit=crop", desc: "8-in-1 hub with PD charging and 4K HDMI."},
+      { id: 10, name: "Drift Wireless Mouse", owner: "KeyWorks", price: 59, category: "Peripherals", img: "https://images.unsplash.com/photo-1547955922-26be3c399020?q=80&w=1200&auto=format&fit=crop", desc: "Silent clicks, adjustable DPI, ergonomic design."},
+      { id: 11, name: "Haven Standing Desk", owner: "ErgoForm", price: 499, category: "Furniture", img: "https://images.unsplash.com/photo-1555041469-a586c61ea9bc?q=80&w=1200&auto=format&fit=crop", desc: "Electric height adjustable desk with dual motors."},
+      { id: 12, name: "Orbit Fitness Tracker", owner: "Orbital", price: 79, category: "Wearables", img: "https://images.unsplash.com/photo-1519861155730-9d0f2bada9b9?q=80&w=1200&auto=format&fit=crop", desc: "Lightweight tracker with heart-rate and sleep monitoring."}
+    ];
+
+    // --- Utilities ---
+    const $ = s => document.querySelector(s);
+    const $$ = s => Array.from(document.querySelectorAll(s));
+    const fmt = new Intl.NumberFormat(undefined,{ style:'currency', currency: 'USD'});
+
+    const el = {
+      q: $('#q'), owner: $('#owner'), cats: $('#cats'),
+      min: $('#minPrice'), max: $('#maxPrice'), priceVal: $('#priceVal'),
+      sort: $('#sort'), reset: $('#resetBtn'),
+      grid: $('#grid'), empty: $('#empty'),
+      viewerImg: $('#viewerImg'), dName: $('#dName'), dPrice: $('#dPrice'), dMeta: $('#dMeta'), dDesc: $('#dDesc'), badge: $('#badge'),
+      prev: $('#prevBtn'), next: $('#nextBtn')
+    };
+
+    const state = {
+      search: '', owner: 'all', categories: new Set(),
+      min: 0, max: 2000, sort: 'relevance',
+      currentIndex: 0, filtered: []
+    };
+
+    function initFilters(){
+      // Owner dropdown (unique owners)
+      const owners = Array.from(new Set(products.map(p => p.owner))).sort();
+      el.owner.innerHTML = '<option value="all">Owner: All</option>' + owners.map(o => `<option value="${o}">${o}</option>`).join('');
+
+      // Category chips
+      const cats = Array.from(new Set(products.map(p => p.category))).sort();
+      el.cats.innerHTML = cats.map(c => `<button class="chip" data-cat="${c}" aria-pressed="false">${c}</button>`).join('');
+    }
+
+    function applyFilters(){
+      const term = state.search.trim().toLowerCase();
+      let arr = products.filter(p =>
+        (state.owner === 'all' || p.owner === state.owner) &&
+        (state.categories.size === 0 || state.categories.has(p.category)) &&
+        (p.price >= state.min && p.price <= state.max) &&
+        (term === '' || `${p.name} ${p.category} ${p.owner}`.toLowerCase().includes(term))
+      );
+
+      switch(state.sort){
+        case 'priceAsc': arr.sort((a,b)=> a.price - b.price); break;
+        case 'priceDesc': arr.sort((a,b)=> b.price - a.price); break;
+        case 'nameAsc': arr.sort((a,b)=> a.name.localeCompare(b.name)); break;
+        default: break; // relevance keeps natural order
+      }
+
+      state.filtered = arr;
+      state.currentIndex = Math.min(state.currentIndex, Math.max(0, arr.length - 1));
+      renderGrid();
+      renderFeatured();
+    }
+
+    function renderGrid(){
+      const arr = state.filtered;
+      el.grid.innerHTML = '';
+      if(arr.length === 0){ el.empty.hidden = false; return } else { el.empty.hidden = true }
+      const tpl = $('#card-template');
+      arr.forEach((p, i) => {
+        const node = tpl.content.cloneNode(true);
+        const card = node.querySelector('.card');
+        const img = node.querySelector('img');
+        const name = node.querySelector('.name');
+        const owner = node.querySelector('.owner');
+        const price = node.querySelector('.price');
+        img.src = p.img; img.alt = p.name;
+        name.textContent = p.name;
+        owner.textContent = `by ${p.owner} · ${p.category}`;
+        price.textContent = fmt.format(p.price);
+        card.addEventListener('click', ()=> { state.currentIndex = i; renderFeatured(true) });
+        card.addEventListener('keyup', (e)=>{ if(e.key === 'Enter' || e.key === ' '){ state.currentIndex = i; renderFeatured(true) } });
+        el.grid.appendChild(node);
+      });
+    }
+
+    function renderFeatured(animate=false){
+      const arr = state.filtered;
+      const p = arr[state.currentIndex];
+      el.badge.textContent = arr.length ? `${state.currentIndex+1} / ${arr.length}` : '0 / 0';
+      if(!p){
+        el.viewerImg.src = '';
+        el.dName.textContent = '—';
+        el.dPrice.textContent = '—';
+        el.dMeta.textContent = '';
+        el.dDesc.textContent = 'No product to display.';
+        return;
+      }
+      el.viewerImg.src = p.img;
+      if(animate){
+        el.viewerImg.animate([
+          { opacity: .0, transform: 'scale(1.02)' },
+          { opacity: 1, transform: 'scale(1)' }
+        ], { duration: 250, easing: 'ease-out' });
+      }
+      el.dName.textContent = p.name;
+      el.dPrice.textContent = fmt.format(p.price);
+      el.dMeta.textContent = `Owner: ${p.owner} • Category: ${p.category}`;
+      el.dDesc.textContent = p.desc;
+    }
+
+    function updatePriceVal(){
+      el.priceVal.textContent = `${fmt.format(state.min)} – ${fmt.format(state.max)}`;
+    }
+
+    // --- Event wiring ---
+    function wire(){
+      el.q.addEventListener('input', (e)=> { state.search = e.target.value; applyFilters() });
+      el.owner.addEventListener('change', (e)=> { state.owner = e.target.value; applyFilters() });
+
+      el.cats.addEventListener('click', (e)=>{
+        const btn = e.target.closest('.chip');
+        if(!btn) return;
+        const cat = btn.dataset.cat;
+        if(btn.getAttribute('aria-pressed') === 'true'){
+          btn.setAttribute('aria-pressed','false');
+          state.categories.delete(cat);
+        } else {
+          btn.setAttribute('aria-pressed','true');
+          state.categories.add(cat);
+        }
+        applyFilters();
+      });
+
+      function clampRanges(){
+        // Ensure min <= max and keep within bounds
+        if(+el.min.value > +el.max.value){
+          const tmp = el.min.value; el.min.value = el.max.value; el.max.value = tmp;
+        }
+        state.min = +el.min.value; state.max = +el.max.value;
+        updatePriceVal();
+      }
+      el.min.addEventListener('input', ()=> { clampRanges(); applyFilters() });
+      el.max.addEventListener('input', ()=> { clampRanges(); applyFilters() });
+
+      el.sort.addEventListener('change', (e)=> { state.sort = e.target.value; applyFilters() });
+      el.reset.addEventListener('click', ()=> {
+        state.search=''; state.owner='all'; state.categories.clear(); state.min=0; state.max=2000; state.sort='relevance';
+        el.q.value=''; el.owner.value='all'; el.min.value=0; el.max.value=2000; updatePriceVal(); el.sort.value='relevance';
+        $$('#cats .chip').forEach(c=> c.setAttribute('aria-pressed','false'));
+        applyFilters();
+      });
+
+      // Next/Prev controls
+      el.prev.addEventListener('click', ()=> { if(state.filtered.length){ state.currentIndex = (state.currentIndex - 1 + state.filtered.length) % state.filtered.length; renderFeatured(true) } });
+      el.next.addEventListener('click', ()=> { if(state.filtered.length){ state.currentIndex = (state.currentIndex + 1) % state.filtered.length; renderFeatured(true) } });
+      document.addEventListener('keydown', (e)=>{
+        if(e.key === 'ArrowLeft'){ el.prev.click() }
+        if(e.key === 'ArrowRight'){ el.next.click() }
+      });
+    }
+
+    // --- Init ---
+    initFilters();
+    wire();
+    applyFilters();
+    updatePriceVal();
+  </script>
+</body>
+</html>
